@@ -24,9 +24,11 @@
   h1 { text-align: center; margin-bottom: 18px; }
   section { background: rgba(255,255,255,.08); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
   h2 { font-size: 1.05rem; margin-bottom: 10px; }
-  input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 0; background: #fff; color: #14213d; }
+  input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 0; background: #fff; color: #14213d; }
   .izgara { display: grid; gap: 8px; }
   .uc { grid-template-columns: repeat(3, 1fr); }
+  #aile button { padding: 11px 6px; overflow-wrap: anywhere; }
+  #aile button[aria-pressed="true"] { background: #ffd166; color: #14213d; }
   ul { list-style: none; }
   li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
   li span { flex: 1; min-width: 0; }
@@ -62,7 +64,7 @@
     <h2>2. Kişiler (<span id="sayi">0</span>)</h2>
     <form id="form" class="izgara">
       <input id="ad" placeholder="Ad" required autocomplete="off">
-      <select id="aile" aria-label="Aile"></select>
+      <div id="aile" class="izgara uc" role="group" aria-label="Aile"></div>
       <input id="tel" type="tel" placeholder="Telefon (05xx xxx xx xx)" required autocomplete="off">
       <button class="ikinci">+ Ekle</button>
     </form>
@@ -163,10 +165,13 @@ function duzenleyici() {
     return b;
   }
 
+  let seciliAile = 0;
   function ciz() {
-    const secili = $("aile").value || "0";
-    $("aile").replaceChildren(...d.aileler.map((a, i) => new Option(a, i)));
-    $("aile").value = secili;
+    $("aile").replaceChildren(...d.aileler.map((ad, i) => {
+      const b = dugme((i === seciliAile ? "✓ " : "") + (ad || `${i + 1}. Aile`), "ikinci", () => { seciliAile = i; ciz(); });
+      b.setAttribute("aria-pressed", i === seciliAile);
+      return b;
+    }));
     $("sayi").textContent = d.kisiler.length;
     $("liste").replaceChildren(...d.kisiler.map((k, i) =>
       satir(k.ad, d.aileler[k.aile] + " · +" + k.tel, dugme("Sil", "ikinci", () => {
@@ -198,7 +203,7 @@ function duzenleyici() {
     if (d.kisiler.some(k => k.ad.toLocaleLowerCase("tr") === ad.toLocaleLowerCase("tr")))
       return alert("Bu isim zaten var. Aynı adlı iki kişiyi soyadıyla ayır.");
     if (!bozulabilir()) return;
-    d.kisiler.push({ ad, aile: +$("aile").value, tel });
+    d.kisiler.push({ ad, aile: seciliAile, tel });
     $("ad").value = $("tel").value = "";
     $("ad").focus(); kaydet(); ciz();
   };
