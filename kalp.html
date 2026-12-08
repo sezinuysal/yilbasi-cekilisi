@@ -24,6 +24,11 @@
   #ust { font-size: clamp(1.5rem, 7vw, 2.4rem); font-weight: 800; margin-bottom: 10px; }
   #alt { font-size: clamp(1.05rem, 4.6vw, 1.35rem); line-height: 1.45; white-space: pre-line;
          max-height: 28vh; overflow: hidden; transition: opacity 1.2s; }
+  #foto { position: fixed; left: 50%; top: 37%; width: min(86vw, 62vh, 520px); border-radius: 18px;
+          border: 5px solid #fff; box-shadow: 0 0 45px #ff4d7d; pointer-events: none;
+          transform: translate(-50%, -50%) scale(.1) rotate(-12deg); opacity: 0;
+          transition: transform 1.1s cubic-bezier(.2,1.4,.4,1), opacity .6s; }
+  #foto.goster { transform: translate(-50%, -50%) scale(1) rotate(-2deg); opacity: 1; }
 </style>
 </head>
 <body>
@@ -37,6 +42,7 @@
 </form>
 
 <canvas id="sahne" hidden></canvas>
+<img id="foto" alt="Fotoğrafımız" hidden>
 <div id="yazi" hidden aria-live="polite"><p id="ust"></p><p id="alt"></p></div>
 
 <script>
@@ -47,11 +53,21 @@ const sifrele = v => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.s
 const coz = k => JSON.parse(new TextDecoder().decode(
   Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), (c, i) => c.charCodeAt(0) ^ (i * 37 + 91) & 255)));
 
+// foto.bin şifreli; anahtar sadece bağlantının içinde
+const bayt = k => Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function fotoAc(anahtar) {
+  const ham = await (await fetch("foto.bin", { cache: "no-cache" })).arrayBuffer();
+  const key = await crypto.subtle.importKey("raw", bayt(anahtar), "AES-GCM", false, ["decrypt"]);
+  const acik = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ham.slice(0, 12) }, key, ham.slice(12));
+  $("foto").src = URL.createObjectURL(new Blob([acik], { type: "image/jpeg" }));
+}
+
 function formEkrani() {
   $("form").hidden = false;
   const taslak = JSON.parse(sessionStorage.getItem("kalp") || "{}");
   $("ad").value = taslak.a || ""; $("not").value = taslak.m || "";
-  const veri = () => ({ a: $("ad").value.trim(), m: $("not").value.trim() });
+  const k = location.hash.startsWith("#hazirla=") ? location.hash.slice(9) : taslak.k;
+  const veri = () => ({ a: $("ad").value.trim(), m: $("not").value.trim(), k });
   $("dene").onclick = () => {
     if (!$("form").reportValidity()) return;
     sessionStorage.setItem("kalp", JSON.stringify(veri()));
@@ -74,6 +90,7 @@ function kalpEkrani(veri) {
     c.width = W * o; c.height = H * o; g.setTransform(o, 0, 0, o, 0, 0);
   }
   addEventListener("resize", boyutla); boyutla();
+  if (veri.k) fotoAc(veri.k).catch(() => {});
   $("ust").textContent = veri.a;
   $("alt").textContent = "Kalbe dokun 💗";
 
@@ -93,6 +110,12 @@ function kalpEkrani(veri) {
     acildi = simdi;
     $("alt").style.opacity = 0;
     setTimeout(() => { $("alt").textContent = veri.m; $("alt").style.opacity = 1; }, 900);
+    setTimeout(() => {
+      if (!$("foto").src) return;
+      $("foto").hidden = false;
+      $("foto").offsetWidth;                 // geçiş animasyonu için
+      $("foto").classList.add("goster");
+    }, 1300);
     ucusan = Array.from({ length: 60 }, () => ({
       x: R() * W, y: H + R() * H * 0.8, v: 60 + R() * 110, b: 14 + R() * 22, s: R() * 7 }));
   };
@@ -136,7 +159,7 @@ function kalpEkrani(veri) {
     const geri = document.createElement("button");
     geri.textContent = "← Geri"; geri.className = "ikinci";
     geri.style.cssText = "position:fixed;left:12px;top:12px";
-    geri.onclick = () => { location.hash = ""; };
+    geri.onclick = () => { location.hash = veri.k ? "hazirla=" + veri.k : ""; };
     document.body.append(geri);
   }
 }
